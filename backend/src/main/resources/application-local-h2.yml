@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:momyaz;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  flyway:
+    locations: classpath:db/migration/h2
+
+momyaz:
+  storage:
+    provider: local
+  ai:
+    provider: fake
+  livekit:
+    provider: fake
+  push:
+    provider: noop
+  transcription:
+    provider: fake
+  seed:
+    enabled: true

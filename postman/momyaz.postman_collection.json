@@ -1,0 +1,319 @@
+{
+  "info": {
+    "name": "MOMYAZ Smart Learning Platform API v1",
+    "_postman_id": "a7e5c3b1-4b88-4f2d-9f4e-2026momyaz01",
+    "description": "Importable Postman collection for React & Flutter teammates covering Auth, Courses, Materials, Assignments, Course AI RAG, Quizzes, and Live Classes.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "courseId", "value": "" },
+    { "key": "materialId", "value": "" },
+    { "key": "assignmentId", "value": "" },
+    { "key": "quizId", "value": "" },
+    { "key": "attemptId", "value": "" },
+    { "key": "sessionId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Health & OpenAPI",
+      "item": [
+        {
+          "name": "GET Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/health"
+          }
+        },
+        {
+          "name": "GET OpenAPI JSON",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v3/api-docs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth & Profile",
+      "item": [
+        {
+          "name": "POST Login (Student 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "if (json.refreshToken) pm.collectionVariables.set('refreshToken', json.refreshToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"student1@momyaz.local\",\n  \"password\": \"Student123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "POST Login (Instructor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "if (json.refreshToken) pm.collectionVariables.set('refreshToken', json.refreshToken);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"instructor@momyaz.local\",\n  \"password\": \"Instructor123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "GET Current User (/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/me"
+          }
+        },
+        {
+          "name": "POST Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/refresh"
+          }
+        },
+        {
+          "name": "POST Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Courses & Materials",
+      "item": [
+        {
+          "name": "GET Accessible Courses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.items && json.items.length > 0) pm.collectionVariables.set('courseId', json.items[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/courses?page=0&size=20"
+          }
+        },
+        {
+          "name": "GET Course Materials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.items && json.items.length > 0) pm.collectionVariables.set('materialId', json.items[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/materials"
+          }
+        },
+        {
+          "name": "GET Download Course Material",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/materials/{{materialId}}/download"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Assignments & Notifications",
+      "item": [
+        {
+          "name": "GET Course Assignments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.items && json.items.length > 0) pm.collectionVariables.set('assignmentId', json.items[0].id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/assignments"
+          }
+        },
+        {
+          "name": "GET My Submission",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/assignments/{{assignmentId}}/my-submission"
+          }
+        },
+        {
+          "name": "GET Notifications",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/notifications?unreadOnly=false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Course AI & Quizzes",
+      "item": [
+        {
+          "name": "POST Ask Course AI (RAG)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"How does Raft elect a new leader?\",\n  \"topK\": 4\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/ai/ask"
+          }
+        },
+        {
+          "name": "POST Assignment Hint Mode",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignmentId\": \"{{assignmentId}}\",\n  \"question\": \"How should I handle split votes during leader election?\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/ai/hint"
+          }
+        },
+        {
+          "name": "POST Generate Quiz Draft (Instructor)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Week 1 Checkpoint Quiz\",\n  \"description\": \"Generated from Lecture 1 slides\",\n  \"materialIds\": [\"{{materialId}}\"],\n  \"mcqCount\": 2,\n  \"shortAnswerCount\": 1,\n  \"timeLimitMinutes\": 15\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/quizzes/generate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Live Classes",
+      "item": [
+        {
+          "name": "POST Schedule Live Session (Instructor)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.id) pm.collectionVariables.set('sessionId', json.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Week 2 Live Class: Raft Deep Dive\",\n  \"description\": \"Interactive Q&A and whiteboard session\",\n  \"scheduledStartAt\": \"2026-12-05T16:00:00Z\",\n  \"scheduledEndAt\": \"2026-12-05T17:30:00Z\",\n  \"allowStudentScreenShare\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/live-sessions"
+          }
+        },
+        {
+          "name": "POST Get LiveKit Room Join Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/live-sessions/{{sessionId}}/token"
+          }
+        },
+        {
+          "name": "GET Session Attendance",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/live-sessions/{{sessionId}}/attendance"
+          }
+        }
+      ]
+    }
+  ]
+}

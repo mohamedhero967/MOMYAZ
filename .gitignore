@@ -1,0 +1,23 @@
+# Secrets & local env
+.env
+.env.local
+*.pem
+*.key
+
+# Maven / Java
+target/
+backend/target/
+*.jar
+*.war
+*.log
+
+# Local storage dev data
+.momyaz-storage/
+backend/.momyaz-storage/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
