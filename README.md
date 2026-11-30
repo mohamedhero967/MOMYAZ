@@ -4,6 +4,10 @@ Modular monolith Spring Boot 3.4 / Java 21 backend for the MOMYAZ React Web App 
 
 ## Repository Layout
 
+- [`web/`](web/) — React web app (Moaz). Place `package.json` directly here.
+- [`mobile/`](mobile/) — Flutter mobile app (Diaa). Place `pubspec.yaml` directly here.
+- [`docs/`](docs/) — [Phase 1 Agile plan](docs/phase-1-plan.md) and shared project documentation.
+
 - `backend/` — Spring Boot 3.4 (Java 21) modular monolith with Maven Wrapper (`mvnw` / `mvnw.cmd`)
   - `auth` — JWT auth, refresh token rotation, logout, RBAC (`ADMIN`, `INSTRUCTOR`, `STUDENT`), profile, admin user/role management, TOTP MFA + single-use recovery codes
   - `course` — Courses, modules, lessons, enrollments, private S3-backed course materials with authorized downloads
@@ -129,3 +133,7 @@ cd backend
 
 - When **Docker is available**, `AbstractIntegrationTest` automatically boots a Testcontainers `pgvector/pgvector:pg16` database and runs all PostgreSQL Flyway migrations and native `pgvector` queries.
 - When **Docker is not available**, it automatically falls back to H2 in PostgreSQL compatibility mode with Flyway + `hibernate.ddl-auto=validate` so the full Spring Boot integration test suite still runs cleanly.
+
+## Team Workflow
+
+Create a branch from the latest `main` for each issue, for example `web/student-login`, `mobile/student-login`, or `backend/course-api`. Push the branch, open a pull request into `main`, link the issue, and ask a teammate to review it before merging. Add each project's files directly in its assigned directory. Keep generated dependencies, build outputs, and local secrets out of Git.
