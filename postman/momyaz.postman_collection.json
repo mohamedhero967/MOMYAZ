@@ -314,6 +314,109 @@
           }
         }
       ]
+    },
+    {
+      "name": "7. Catalog, Self-Enroll, Progress & Dashboards",
+      "item": [
+        {
+          "name": "GET Public Course Catalog",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/catalog/courses?page=0&size=20&sortBy=createdAt&sortDirection=DESC"
+          }
+        },
+        {
+          "name": "POST Student Self-Enroll (Free Course)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/me/courses/{{courseId}}/enrollment"
+          }
+        },
+        {
+          "name": "GET My Learning Courses",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/me/courses"
+          }
+        },
+        {
+          "name": "GET Student Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/student/dashboard/overview"
+          }
+        },
+        {
+          "name": "GET Instructor Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/instructor/dashboard/overview"
+          }
+        },
+        {
+          "name": "GET Admin Dashboard Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/dashboard/overview"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Recorded Videos, Payments, Subscriptions & Account",
+      "item": [
+        {
+          "name": "GET Course Videos",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/courses/{{courseId}}/videos"
+          }
+        },
+        {
+          "name": "GET Subscription Plans (Public)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/subscriptions/plans"
+          }
+        },
+        {
+          "name": "POST Course Payment Checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": \"{{courseId}}\",\n  \"idempotencyKey\": \"demo-checkout-001\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/payments/checkout"
+          }
+        },
+        {
+          "name": "GET My Active Sessions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/me/sessions"
+          }
+        },
+        {
+          "name": "GET Admin Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/admin/audit-logs?page=0&size=20"
+          }
+        }
+      ]
     }
   ]
 }

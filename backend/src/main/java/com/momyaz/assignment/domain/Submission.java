@@ -41,6 +41,12 @@ public class Submission extends BaseEntity {
     @Column(name = "score", precision = 10, scale = 2)
     private BigDecimal score;
 
+    @Column(name = "raw_score", precision = 10, scale = 2)
+    private BigDecimal rawScore;
+
+    @Column(name = "late_penalty_applied_percent", nullable = false)
+    private int latePenaltyAppliedPercent = 0;
+
     @Column(name = "feedback", columnDefinition = "TEXT")
     private String feedback;
 
@@ -65,6 +71,10 @@ public class Submission extends BaseEntity {
     public void setLate(boolean late) { this.late = late; }
     public BigDecimal getScore() { return score; }
     public void setScore(BigDecimal score) { this.score = score; }
+    public BigDecimal getRawScore() { return rawScore; }
+    public void setRawScore(BigDecimal rawScore) { this.rawScore = rawScore; }
+    public int getLatePenaltyAppliedPercent() { return latePenaltyAppliedPercent; }
+    public void setLatePenaltyAppliedPercent(int latePenaltyAppliedPercent) { this.latePenaltyAppliedPercent = latePenaltyAppliedPercent; }
     public String getFeedback() { return feedback; }
     public void setFeedback(String feedback) { this.feedback = feedback; }
     public User getGradedBy() { return gradedBy; }

@@ -78,6 +78,7 @@ public final class AuthDtos {
             @Schema(example = "Computer Science Senior") String bio,
             boolean mfaEnabled,
             boolean active,
+            boolean emailVerified,
             Instant createdAt
     ) {
         public static UserResponse from(User user) {
@@ -90,6 +91,7 @@ public final class AuthDtos {
                     user.getBio(),
                     user.isMfaEnabled(),
                     user.isActive(),
+                    user.isEmailVerified(),
                     user.getCreatedAt()
             );
         }

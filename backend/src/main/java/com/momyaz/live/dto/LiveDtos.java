@@ -137,6 +137,8 @@ public final class LiveDtos {
             UUID sessionId,
             String providerEgressId,
             RecordingStatus status,
+            String outputUrl,
+            boolean videoIncluded,
             String transcriptText,
             TranscriptSummary summary,
             String errorMessage,

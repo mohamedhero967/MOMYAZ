@@ -8,6 +8,7 @@ import com.momyaz.assignment.dto.AssignmentDtos.*;
 import com.momyaz.assignment.repository.AssignmentRepository;
 import com.momyaz.assignment.repository.SubmissionRepository;
 import com.momyaz.assignment.repository.SubmissionRevisionRepository;
+import com.momyaz.audit.service.AuditLogService;
 import com.momyaz.auth.domain.Role;
 import com.momyaz.auth.domain.User;
 import com.momyaz.auth.repository.UserRepository;
@@ -23,8 +24,10 @@ import com.momyaz.notification.domain.NotificationType;
 import com.momyaz.notification.service.NotificationService;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -42,6 +45,7 @@ public class AssignmentService {
     private final CourseAccessService courseAccess;
     private final StorageService storage;
     private final NotificationService notifications;
+    private final AuditLogService auditLogService;
     private final MomyazProperties props;
 
     public AssignmentService(
@@ -52,6 +56,7 @@ public class AssignmentService {
             CourseAccessService courseAccess,
             StorageService storage,
             NotificationService notifications,
+            AuditLogService auditLogService,
             MomyazProperties props) {
         this.assignmentRepo = assignmentRepo;
         this.submissionRepo = submissionRepo;
@@ -60,6 +65,7 @@ public class AssignmentService {
         this.courseAccess = courseAccess;
         this.storage = storage;
         this.notifications = notifications;
+        this.auditLogService = auditLogService;
         this.props = props;
     }
 
@@ -232,24 +238,52 @@ public class AssignmentService {
     public SubmissionResponse gradeSubmission(UUID submissionId, GradeSubmissionRequest req, UserPrincipal actor) {
         Submission sub = getSubmissionOrThrow(submissionId);
         courseAccess.requireCanManageCourse(sub.getAssignment().getCourse().getId(), actor);
-        if (req.score().compareTo(sub.getAssignment().getMaxScore()) > 0) {
-            throw ApiException.badRequest("Score exceeds assignment maximum");
+        BigDecimal maxScore = sub.getAssignment().getMaxScore();
+        if (req.score().compareTo(BigDecimal.ZERO) < 0 || req.score().compareTo(maxScore) > 0) {
+            throw ApiException.badRequest("Score must be between 0 and assignment maximum (" + maxScore + ")");
         }
         User grader = userRepo.findById(actor.getId())
                 .orElseThrow(() -> ApiException.notFound("Grader not found"));
 
-        sub.setScore(req.score());
+        // Instructor provides pre-penalty rawScore; configured latePenaltyPercent is applied once if late.
+        BigDecimal rawScore = req.score().setScale(2, RoundingMode.HALF_UP);
+        int appliedPenalty = 0;
+        BigDecimal finalScore = rawScore;
+        if (sub.isLate() && sub.getAssignment().getLatePenaltyPercent() > 0) {
+            appliedPenalty = sub.getAssignment().getLatePenaltyPercent();
+            BigDecimal factor = BigDecimal.valueOf(100 - appliedPenalty)
+                    .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+            finalScore = rawScore.multiply(factor).setScale(2, RoundingMode.HALF_UP);
+            if (finalScore.compareTo(BigDecimal.ZERO) < 0) {
+                finalScore = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+            }
+            if (finalScore.compareTo(maxScore) > 0) {
+                finalScore = maxScore;
+            }
+        }
+
+        sub.setRawScore(rawScore);
+        sub.setLatePenaltyAppliedPercent(appliedPenalty);
+        sub.setScore(finalScore);
         sub.setFeedback(req.feedback().trim());
         sub.setGradedBy(grader);
         sub.setGradedAt(Instant.now());
         sub.setStatus(SubmissionStatus.GRADED);
         sub = submissionRepo.save(sub);
 
+        auditLogService.record(actor, "GRADE_SUBMISSION", "SUBMISSION", sub.getId(), Map.of(
+                "assignmentId", sub.getAssignment().getId().toString(),
+                "rawScore", rawScore.toString(),
+                "latePenaltyAppliedPercent", appliedPenalty,
+                "finalScore", finalScore.toString()
+        ));
+
         notifications.notifyUser(
                 sub.getStudent(),
                 NotificationType.SUBMISSION_GRADED,
                 "Graded: " + sub.getAssignment().getTitle(),
-                "Score: " + sub.getScore() + " / " + sub.getAssignment().getMaxScore(),
+                "Score: " + sub.getScore() + " / " + maxScore
+                        + (appliedPenalty > 0 ? " (includes " + appliedPenalty + "% late penalty)" : ""),
                 "SUBMISSION",
                 sub.getId()
         );

@@ -1,15 +1,19 @@
 package com.momyaz.course.dto;
 
 import com.momyaz.course.domain.Course;
+import com.momyaz.course.domain.CourseCategory;
 import com.momyaz.course.domain.CourseMaterial;
 import com.momyaz.course.domain.CourseModule;
 import com.momyaz.course.domain.Enrollment;
 import com.momyaz.course.domain.IndexingStatus;
 import com.momyaz.course.domain.Lesson;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -18,18 +22,55 @@ public final class CourseDtos {
 
     private CourseDtos() {}
 
+    public record CategoryRequest(
+            @Schema(example = "computer-science") @NotBlank @Size(max = 64) String slug,
+            @Schema(example = "Computer Science") @NotBlank @Size(max = 128) String name,
+            String description
+    ) {}
+
+    public record CategoryResponse(
+            UUID id,
+            String slug,
+            String name,
+            String description
+    ) {
+        public static CategoryResponse from(CourseCategory c) {
+            return new CategoryResponse(c.getId(), c.getSlug(), c.getName(), c.getDescription());
+        }
+    }
+
     public record CreateCourseRequest(
             @Schema(example = "CS401") @NotBlank @Size(max = 32) String code,
             @Schema(example = "Distributed Systems") @NotBlank @Size(max = 255) String title,
             @Schema(example = "Consensus, replication, fault tolerance, and microservices.") String description,
             @Schema(description = "Required for ADMIN; ignored for INSTRUCTOR (defaults to self)") UUID instructorId,
-            Boolean published
+            Boolean published,
+            UUID categoryId,
+            String thumbnailUrl,
+            @DecimalMin("0.00") BigDecimal priceAmount,
+            @Size(max = 8) String currency,
+            @Size(max = 32) String difficulty,
+            Integer estimatedDurationMinutes,
+            String learningObjectives,
+            String prerequisites,
+            @Size(max = 32) String language,
+            Boolean allowSubscriptionAccess
     ) {}
 
     public record UpdateCourseRequest(
             @Size(max = 255) String title,
             String description,
-            Boolean published
+            Boolean published,
+            UUID categoryId,
+            String thumbnailUrl,
+            @DecimalMin("0.00") BigDecimal priceAmount,
+            @Size(max = 8) String currency,
+            @Size(max = 32) String difficulty,
+            Integer estimatedDurationMinutes,
+            String learningObjectives,
+            String prerequisites,
+            @Size(max = 32) String language,
+            Boolean allowSubscriptionAccess
     ) {}
 
     public record CourseResponse(
@@ -40,6 +81,19 @@ public final class CourseDtos {
             UUID instructorId,
             @Schema(example = "Dr. Ahmed Hassan") String instructorName,
             boolean published,
+            boolean archived,
+            UUID categoryId,
+            String categoryName,
+            String thumbnailUrl,
+            BigDecimal priceAmount,
+            String currency,
+            boolean paid,
+            String difficulty,
+            Integer estimatedDurationMinutes,
+            String learningObjectives,
+            String prerequisites,
+            String language,
+            boolean allowSubscriptionAccess,
             Instant createdAt
     ) {
         public static CourseResponse from(Course c) {
@@ -51,15 +105,65 @@ public final class CourseDtos {
                     c.getInstructor().getId(),
                     c.getInstructor().getFullName(),
                     c.isPublished(),
+                    c.isArchived(),
+                    c.getCategory() != null ? c.getCategory().getId() : null,
+                    c.getCategory() != null ? c.getCategory().getName() : null,
+                    c.getThumbnailUrl(),
+                    c.getPriceAmount(),
+                    c.getCurrency(),
+                    c.isPaid(),
+                    c.getDifficulty(),
+                    c.getEstimatedDurationMinutes(),
+                    c.getLearningObjectives(),
+                    c.getPrerequisites(),
+                    c.getLanguage(),
+                    c.isAllowSubscriptionAccess(),
                     c.getCreatedAt()
             );
         }
     }
 
+    public record CatalogCourseResponse(
+            UUID id,
+            String code,
+            String title,
+            String description,
+            UUID instructorId,
+            String instructorName,
+            UUID categoryId,
+            String categoryName,
+            String thumbnailUrl,
+            BigDecimal priceAmount,
+            String currency,
+            boolean paid,
+            String difficulty,
+            Integer estimatedDurationMinutes,
+            String learningObjectives,
+            String prerequisites,
+            String language,
+            boolean allowSubscriptionAccess,
+            long moduleCount,
+            long lessonCount,
+            long enrolledCount,
+            Double averageRating,
+            long reviewCount
+    ) {}
+
     public record CreateModuleRequest(
             @Schema(example = "Week 1: Foundations") @NotBlank @Size(max = 255) String title,
             String description,
             Integer sortOrder
+    ) {}
+
+    public record UpdateModuleRequest(
+            @Size(max = 255) String title,
+            String description,
+            Integer sortOrder
+    ) {}
+
+    public record ReorderIdsRequest(
+            @Schema(description = "Ordered list of IDs representing the new display order")
+            @NotEmpty List<UUID> orderedIds
     ) {}
 
     public record ModuleResponse(
@@ -77,6 +181,12 @@ public final class CourseDtos {
 
     public record CreateLessonRequest(
             @Schema(example = "Lecture 1: CAP Theorem") @NotBlank @Size(max = 255) String title,
+            String content,
+            Integer sortOrder
+    ) {}
+
+    public record UpdateLessonRequest(
+            @Size(max = 255) String title,
             String content,
             Integer sortOrder
     ) {}
@@ -100,18 +210,24 @@ public final class CourseDtos {
     public record EnrollmentResponse(
             UUID id,
             UUID courseId,
+            String courseCode,
+            String courseTitle,
             UUID studentId,
             String studentName,
             String studentEmail,
+            String source,
             Instant enrolledAt
     ) {
         public static EnrollmentResponse from(Enrollment e) {
             return new EnrollmentResponse(
                     e.getId(),
                     e.getCourse().getId(),
+                    e.getCourse().getCode(),
+                    e.getCourse().getTitle(),
                     e.getStudent().getId(),
                     e.getStudent().getFullName(),
                     e.getStudent().getEmail(),
+                    e.getSource(),
                     e.getEnrolledAt()
             );
         }
@@ -150,4 +266,7 @@ public final class CourseDtos {
             );
         }
     }
+
+    public record ReassignInstructorRequest(@NotNull UUID instructorId) {}
+    public record CourseStatusRequest(@NotNull Boolean published) {}
 }

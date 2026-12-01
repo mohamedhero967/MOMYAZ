@@ -3,6 +3,7 @@ package com.momyaz.common.health;
 import com.momyaz.common.config.MomyazProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.time.Instant;
 import java.util.Map;
@@ -26,7 +27,8 @@ public class HealthController {
     }
 
     @GetMapping
-    @Operation(summary = "Health check", description = "Verifies API and database availability.")
+    @SecurityRequirements
+    @Operation(summary = "Health check", description = "Public endpoint verifying API and database availability.")
     public HealthResponse health() {
         String dbStatus = "UP";
         try {

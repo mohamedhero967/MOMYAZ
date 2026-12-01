@@ -1,6 +1,7 @@
 package com.momyaz.course.controller;
 
 import com.momyaz.auth.security.UserPrincipal;
+import com.momyaz.common.api.PageRequestFactory;
 import com.momyaz.common.api.PageResponse;
 import com.momyaz.course.dto.CourseDtos.MaterialResponse;
 import com.momyaz.course.service.MaterialService;
@@ -46,7 +47,7 @@ public class MaterialController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(materialService.listMaterials(
-                courseId, principal, PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"))));
+                courseId, principal, PageRequestFactory.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))));
     }
 
     @GetMapping("/{materialId}")

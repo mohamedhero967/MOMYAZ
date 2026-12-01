@@ -1,6 +1,7 @@
 package com.momyaz.live.controller;
 
 import com.momyaz.auth.security.UserPrincipal;
+import com.momyaz.common.api.PageRequestFactory;
 import com.momyaz.common.api.PageResponse;
 import com.momyaz.live.dto.LiveDtos.*;
 import com.momyaz.live.service.AttendanceService;
@@ -58,7 +59,7 @@ public class LiveSessionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(sessionService.listCourseSessions(
-                courseId, principal, PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "scheduledStartAt"))));
+                courseId, principal, PageRequestFactory.of(page, size, Sort.by(Sort.Direction.DESC, "scheduledStartAt"))));
     }
 
     @GetMapping("/live-sessions/{sessionId}")
@@ -135,7 +136,7 @@ public class LiveSessionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         return ResponseEntity.ok(sessionService.listChatMessages(
-                sessionId, principal, PageRequest.of(page, Math.min(size, 100))));
+                sessionId, principal, PageRequestFactory.of(page, size, Sort.by(Sort.Direction.ASC, "createdAt"))));
     }
 
     @PostMapping("/live-sessions/{sessionId}/whiteboard")

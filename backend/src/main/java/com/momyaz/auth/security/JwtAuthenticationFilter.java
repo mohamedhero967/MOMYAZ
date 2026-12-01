@@ -47,8 +47,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             UUID userId = jwtService.extractUserId(claims);
+            Integer tokenVersion = claims.get("tv", Integer.class);
             User user = userRepository.findById(userId).orElse(null);
-            if (user != null && user.isActive()) {
+            if (user != null && user.isActive()
+                    && (tokenVersion == null || tokenVersion == user.getTokenVersion())) {
                 UserPrincipal principal = UserPrincipal.from(user);
                 var auth = new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
                 auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

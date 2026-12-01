@@ -157,7 +157,14 @@ class MomyazIntegrationTest extends AbstractIntegrationTest {
 
         String cs401Id = findCourseIdByCode(student1Token, "CS401");
         JsonNode assignments = getJson("/api/v1/courses/" + cs401Id + "/assignments", student1Token, 200);
-        String assignmentId = assignments.path("items").get(0).path("id").asText();
+        String assignmentId = null;
+        for (JsonNode item : assignments.path("items")) {
+            if ("Lab 1: Raft Leader Election Simulator".equals(item.path("title").asText())) {
+                assignmentId = item.path("id").asText();
+                break;
+            }
+        }
+        assertThat(assignmentId).isNotNull();
 
         // Student1 submits revision 1 and revision 2
         MockMultipartFile rev1File = new MockMultipartFile("file", "raft-v1.txt", "text/plain",

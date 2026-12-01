@@ -49,6 +49,15 @@ public class SessionRecording extends BaseEntity {
     @Column(name = "ended_at")
     private Instant endedAt;
 
+    @Column(name = "output_url", length = 1000)
+    private String outputUrl;
+
+    @Column(name = "video_included", nullable = false)
+    private boolean videoIncluded = true;
+
+    @Column(name = "webhook_event_id", length = 128)
+    private String webhookEventId;
+
     public LiveSession getSession() { return session; }
     public void setSession(LiveSession session) { this.session = session; }
     public User getStartedBy() { return startedBy; }
@@ -69,4 +78,10 @@ public class SessionRecording extends BaseEntity {
     public void setStartedAt(Instant startedAt) { this.startedAt = startedAt; }
     public Instant getEndedAt() { return endedAt; }
     public void setEndedAt(Instant endedAt) { this.endedAt = endedAt; }
+    public String getOutputUrl() { return outputUrl; }
+    public void setOutputUrl(String outputUrl) { this.outputUrl = outputUrl; }
+    public boolean isVideoIncluded() { return videoIncluded; }
+    public void setVideoIncluded(boolean videoIncluded) { this.videoIncluded = videoIncluded; }
+    public String getWebhookEventId() { return webhookEventId; }
+    public void setWebhookEventId(String webhookEventId) { this.webhookEventId = webhookEventId; }
 }

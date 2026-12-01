@@ -30,6 +30,15 @@ public class RefreshToken extends BaseEntity {
     @Column(name = "replaced_by_token_id")
     private UUID replacedByTokenId;
 
+    @Column(name = "user_agent", length = 255)
+    private String userAgent;
+
+    @Column(name = "ip_address", length = 64)
+    private String ipAddress;
+
+    @Column(name = "last_used_at")
+    private Instant lastUsedAt;
+
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
     public String getTokenHash() { return tokenHash; }
@@ -40,4 +49,10 @@ public class RefreshToken extends BaseEntity {
     public void setRevoked(boolean revoked) { this.revoked = revoked; }
     public UUID getReplacedByTokenId() { return replacedByTokenId; }
     public void setReplacedByTokenId(UUID replacedByTokenId) { this.replacedByTokenId = replacedByTokenId; }
+    public String getUserAgent() { return userAgent; }
+    public void setUserAgent(String userAgent) { this.userAgent = userAgent; }
+    public String getIpAddress() { return ipAddress; }
+    public void setIpAddress(String ipAddress) { this.ipAddress = ipAddress; }
+    public Instant getLastUsedAt() { return lastUsedAt; }
+    public void setLastUsedAt(Instant lastUsedAt) { this.lastUsedAt = lastUsedAt; }
 }

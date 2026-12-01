@@ -1,6 +1,7 @@
 package com.momyaz.quiz.controller;
 
 import com.momyaz.auth.security.UserPrincipal;
+import com.momyaz.common.api.PageRequestFactory;
 import com.momyaz.common.api.PageResponse;
 import com.momyaz.quiz.dto.QuizDtos.*;
 import com.momyaz.quiz.service.QuizAuthoringService;
@@ -49,7 +50,7 @@ public class QuizController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(authoringService.listByCourse(
-                courseId, principal, PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "createdAt"))));
+                courseId, principal, PageRequestFactory.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))));
     }
 
     @GetMapping("/quizzes/{quizId}")
@@ -96,7 +97,7 @@ public class QuizController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(takingService.listAttempts(
-                quizId, principal, PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "startedAt"))));
+                quizId, principal, PageRequestFactory.of(page, size, Sort.by(Sort.Direction.DESC, "startedAt"))));
     }
 
     @GetMapping("/quiz-attempts/{attemptId}")

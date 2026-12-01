@@ -72,5 +72,19 @@ momyaz:
       server-key: ${FCM_SERVER_KEY:}
   transcription:
     provider: ${TRANSCRIPTION_PROVIDER:fake}
+  payments:
+    enabled: ${PAYMENTS_ENABLED:true}
+    provider: ${PAYMENT_PROVIDER:sandbox}
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:sandbox-webhook-secret-change-in-prod-32chars}
+    default-currency: ${PAYMENT_DEFAULT_CURRENCY:USD}
+    revoke-access-on-refund: ${PAYMENT_REVOKE_ACCESS_ON_REFUND:true}
+  video:
+    provider: ${VIDEO_PROVIDER:local-stream}
+    max-video-size-bytes: ${VIDEO_MAX_SIZE_BYTES:524288000}
+    playback-token-ttl-seconds: ${VIDEO_PLAYBACK_TOKEN_TTL_SECONDS:300}
+  email:
+    provider: ${EMAIL_PROVIDER:dev-log}
+    from: ${EMAIL_FROM:noreply@momyaz.local}
+    frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
   seed:
     enabled: false

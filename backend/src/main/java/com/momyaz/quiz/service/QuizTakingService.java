@@ -1,9 +1,12 @@
 package com.momyaz.quiz.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.momyaz.auth.domain.Role;
 import com.momyaz.auth.repository.UserRepository;
 import com.momyaz.auth.security.UserPrincipal;
 import com.momyaz.common.api.ApiException;
+import com.momyaz.common.api.PageResponse;
 import com.momyaz.course.service.CourseAccessService;
 import com.momyaz.quiz.domain.*;
 import com.momyaz.quiz.dto.QuizDtos.*;
@@ -12,9 +15,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.momyaz.common.api.PageResponse;
 
 @Service
 public class QuizTakingService {
@@ -25,6 +28,7 @@ public class QuizTakingService {
     private final QuizAnswerRepository answerRepo;
     private final UserRepository userRepo;
     private final CourseAccessService courseAccess;
+    private final ObjectMapper objectMapper;
 
     public QuizTakingService(
             QuizAuthoringService authoring,
@@ -32,13 +36,15 @@ public class QuizTakingService {
             QuizAttemptRepository attemptRepo,
             QuizAnswerRepository answerRepo,
             UserRepository userRepo,
-            CourseAccessService courseAccess) {
+            CourseAccessService courseAccess,
+            ObjectMapper objectMapper) {
         this.authoring = authoring;
         this.questionRepo = questionRepo;
         this.attemptRepo = attemptRepo;
         this.answerRepo = answerRepo;
         this.userRepo = userRepo;
         this.courseAccess = courseAccess;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -65,25 +71,50 @@ public class QuizTakingService {
 
     @Transactional
     public AttemptResponse submit(UUID attemptId, SubmitAttemptRequest req, UserPrincipal principal) {
-        QuizAttempt attempt = attemptRepo.findById(attemptId).orElseThrow(() -> ApiException.notFound("Quiz attempt not found"));
+        QuizAttempt attempt = attemptRepo.findById(attemptId)
+                .orElseThrow(() -> ApiException.notFound("Quiz attempt not found"));
         if (!attempt.getStudent().getId().equals(principal.getId())) {
             throw ApiException.forbidden("Cannot submit another student's attempt");
         }
         if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
             throw ApiException.conflict("Quiz attempt already submitted");
         }
+        courseAccess.requireCanViewCourse(attempt.getQuiz().getCourse().getId(), principal);
+
+        // Enforce server-side quiz time limit if configured.
+        Instant expiresAt = computeExpiresAt(attempt);
+        Instant now = Instant.now();
+        if (expiresAt != null && now.isAfter(expiresAt)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "QUIZ_TIME_LIMIT_EXCEEDED",
+                    "Quiz time limit expired at " + expiresAt);
+        }
 
         Map<UUID, QuizQuestion> qMap = new HashMap<>();
         questionRepo.findByQuizIdOrderBySortOrderAscCreatedAtAsc(attempt.getQuiz().getId())
                 .forEach(q -> qMap.put(q.getId(), q));
 
-        BigDecimal autoScore = BigDecimal.ZERO;
-        boolean hasShortAnswer = false;
+        // Pre-validate all submitted answers before persisting or scoring:
+        // reject duplicate questionIds, unknown questions, and invalid MCQ option indexes.
+        Set<UUID> seenQuestionIds = new HashSet<>();
         for (SubmitAnswerItem item : req.answers()) {
+            if (!seenQuestionIds.add(item.questionId())) {
+                throw ApiException.badRequest("Duplicate questionId in submission: " + item.questionId());
+            }
             QuizQuestion q = qMap.get(item.questionId());
             if (q == null) {
                 throw ApiException.badRequest("Invalid question ID: " + item.questionId());
             }
+            if (q.getQuestionType() == QuestionType.MCQ) {
+                List<String> options = parseOptions(q.getOptionsJson());
+                if (item.selectedOptionIndex() == null || item.selectedOptionIndex() < 0
+                        || item.selectedOptionIndex() >= options.size()) {
+                    throw ApiException.badRequest("Invalid selectedOptionIndex for MCQ question " + q.getId());
+                }
+            }
+        }
+
+        for (SubmitAnswerItem item : req.answers()) {
+            QuizQuestion q = qMap.get(item.questionId());
             QuizAnswer ans = answerRepo.findByAttemptIdAndQuestionId(attemptId, q.getId()).orElseGet(() -> {
                 QuizAnswer a = new QuizAnswer();
                 a.setAttempt(attempt);
@@ -96,17 +127,27 @@ public class QuizTakingService {
                         ? q.getPoints() : BigDecimal.ZERO;
                 ans.setPointsAwarded(pts);
                 ans.setNeedsReview(false);
-                autoScore = autoScore.add(pts);
             } else {
                 ans.setShortAnswerText(item.shortAnswerText());
                 ans.setPointsAwarded(null);
                 ans.setNeedsReview(true);
-                hasShortAnswer = true;
             }
             answerRepo.save(ans);
         }
+        answerRepo.flush();
 
-        attempt.setSubmittedAt(Instant.now());
+        // Compute score strictly from unique persisted answers and cap at maxScore.
+        List<QuizAnswer> persisted = answerRepo.findByAttemptId(attemptId);
+        BigDecimal autoScore = persisted.stream()
+                .filter(a -> a.getQuestion().getQuestionType() == QuestionType.MCQ && a.getPointsAwarded() != null)
+                .map(QuizAnswer::getPointsAwarded)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (autoScore.compareTo(attempt.getMaxScore()) > 0) {
+            autoScore = attempt.getMaxScore();
+        }
+        boolean hasShortAnswer = persisted.stream().anyMatch(QuizAnswer::isNeedsReview);
+
+        attempt.setSubmittedAt(now);
         attempt.setAutoScore(autoScore);
         attempt.setManualScore(BigDecimal.ZERO);
         attempt.setTotalScore(autoScore);
@@ -122,7 +163,11 @@ public class QuizTakingService {
         if (attempt.getStatus() == AttemptStatus.IN_PROGRESS) {
             throw ApiException.badRequest("Attempt must be submitted before review");
         }
+        Set<UUID> seen = new HashSet<>();
         for (ReviewShortAnswerItem item : req.reviews()) {
+            if (!seen.add(item.questionId())) {
+                throw ApiException.badRequest("Duplicate questionId in review: " + item.questionId());
+            }
             QuizAnswer ans = answerRepo.findByAttemptIdAndQuestionId(attemptId, item.questionId())
                     .orElseThrow(() -> ApiException.notFound("Answer not found"));
             if (ans.getQuestion().getQuestionType() != QuestionType.SHORT_ANSWER) {
@@ -142,8 +187,12 @@ public class QuizTakingService {
                 .map(QuizAnswer::getPointsAwarded)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         boolean stillPending = saved.stream().anyMatch(QuizAnswer::isNeedsReview);
+        BigDecimal total = attempt.getAutoScore().add(manual);
+        if (total.compareTo(attempt.getMaxScore()) > 0) {
+            total = attempt.getMaxScore();
+        }
         attempt.setManualScore(manual);
-        attempt.setTotalScore(attempt.getAutoScore().add(manual));
+        attempt.setTotalScore(total);
         attempt.setStatus(stillPending ? AttemptStatus.SUBMITTED : AttemptStatus.GRADED);
         return mapAttempt(attemptRepo.save(attempt), true);
     }
@@ -182,8 +231,27 @@ public class QuizTakingService {
         return new AttemptResponse(
                 attempt.getId(), attempt.getQuiz().getId(),
                 attempt.getStudent().getId(), attempt.getStudent().getFullName(),
-                attempt.getStatus(), attempt.getStartedAt(), attempt.getSubmittedAt(),
+                attempt.getStatus(), attempt.getStartedAt(), computeExpiresAt(attempt), attempt.getSubmittedAt(),
                 attempt.getAutoScore(), attempt.getManualScore(), attempt.getTotalScore(), attempt.getMaxScore(),
                 qs, as);
+    }
+
+    private Instant computeExpiresAt(QuizAttempt attempt) {
+        Integer limit = attempt.getQuiz().getTimeLimitMinutes();
+        if (limit == null || attempt.getStartedAt() == null) {
+            return null;
+        }
+        return attempt.getStartedAt().plusSeconds(limit * 60L);
+    }
+
+    private List<String> parseOptions(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception ex) {
+            return List.of();
+        }
     }
 }

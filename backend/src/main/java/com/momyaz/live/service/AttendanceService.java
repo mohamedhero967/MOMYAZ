@@ -27,6 +27,7 @@ public class AttendanceService {
     private final AttendanceEventRepository eventRepo;
     private final AttendanceSummaryRepository summaryRepo;
     private final CourseAccessService accessService;
+    private final RecordingService recordingService;
     private final ObjectMapper objectMapper;
 
     public AttendanceService(
@@ -36,6 +37,7 @@ public class AttendanceService {
             AttendanceEventRepository eventRepo,
             AttendanceSummaryRepository summaryRepo,
             CourseAccessService accessService,
+            RecordingService recordingService,
             ObjectMapper objectMapper) {
         this.liveKitProvider = liveKitProvider;
         this.sessionRepo = sessionRepo;
@@ -43,6 +45,7 @@ public class AttendanceService {
         this.eventRepo = eventRepo;
         this.summaryRepo = summaryRepo;
         this.accessService = accessService;
+        this.recordingService = recordingService;
         this.objectMapper = objectMapper;
     }
 
@@ -67,6 +70,21 @@ public class AttendanceService {
         String eventName = root.path("event").asText("");
         if (eventId == null || eventId.isBlank()) {
             throw ApiException.badRequest("Webhook payload missing event id");
+        }
+
+        if ("egress_ended".equals(eventName) || "egress_updated".equals(eventName)) {
+            JsonNode egress = root.path("egressInfo");
+            String egressId = egress.path("egressId").asText(egress.path("egress_id").asText(null));
+            String status = egress.path("status").asText("EGRESS_COMPLETE");
+            String error = egress.path("error").asText(null);
+            String outputUrl = null;
+            if (egress.has("fileResults") && egress.get("fileResults").isArray() && !egress.get("fileResults").isEmpty()) {
+                outputUrl = egress.get("fileResults").get(0).path("location").asText(null);
+            } else if (egress.has("file")) {
+                outputUrl = egress.path("file").path("location").asText(null);
+            }
+            boolean updated = recordingService.handleEgressWebhook(eventId, egressId, status, outputUrl, error);
+            return new WebhookProcessResult(true, !updated, updated ? "Processed " + eventName : "Duplicate or unknown egress");
         }
 
         // Idempotency: ignore duplicate deliveries.

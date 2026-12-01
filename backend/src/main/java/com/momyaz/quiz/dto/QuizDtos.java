@@ -122,6 +122,7 @@ public final class QuizDtos {
             String studentName,
             AttemptStatus status,
             Instant startedAt,
+            Instant expiresAt,
             Instant submittedAt,
             BigDecimal autoScore,
             BigDecimal manualScore,

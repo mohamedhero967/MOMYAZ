@@ -3,6 +3,7 @@ package com.momyaz.assignment.controller;
 import com.momyaz.assignment.dto.AssignmentDtos.*;
 import com.momyaz.assignment.service.AssignmentService;
 import com.momyaz.auth.security.UserPrincipal;
+import com.momyaz.common.api.PageRequestFactory;
 import com.momyaz.common.api.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,7 +45,7 @@ public class AssignmentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(assignmentService.listCourseAssignments(
-                courseId, principal, PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.ASC, "dueAt"))));
+                courseId, principal, PageRequestFactory.of(page, size, Sort.by(Sort.Direction.ASC, "dueAt"))));
     }
 
     @PostMapping("/courses/{courseId}/assignments")
@@ -106,6 +107,6 @@ public class AssignmentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(assignmentService.listSubmissions(
-                assignmentId, principal, PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.DESC, "submittedAt"))));
+                assignmentId, principal, PageRequestFactory.of(page, size, Sort.by(Sort.Direction.DESC, "submittedAt"))));
     }
 }

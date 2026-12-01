@@ -3,6 +3,7 @@ package com.momyaz.live.controller;
 import com.momyaz.live.service.AttendanceService;
 import com.momyaz.live.service.AttendanceService.WebhookProcessResult;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -14,7 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/webhooks")
-@Tag(name = "Webhooks", description = "Verified provider webhooks (LiveKit attendance)")
+@SecurityRequirements
+@Tag(name = "Webhooks", description = "Signature-verified provider webhooks (LiveKit attendance & egress, payments, subscriptions)")
 public class LiveWebhookController {
 
     private final AttendanceService attendanceService;

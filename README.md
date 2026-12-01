@@ -78,12 +78,40 @@ $env:SPRING_PROFILES_ACTIVE="local-h2"
 - **Late Submissions**:
   - Compared against `assignment.dueAt` (UTC).
   - If `allowLateSubmissions = false` and `now > dueAt`, the API rejects the upload with `400 BAD_REQUEST`.
-  - If `allowLateSubmissions = true` and `now > dueAt`, the submission/revision is accepted with `late = true` and `status = LATE`; `latePenaltyPercent` is returned on the assignment metadata for grading guidance.
+  - If `allowLateSubmissions = true` and `now > dueAt`, the submission/revision is accepted with `late = true` and `status = LATE`.
+  - **Grading Penalty Application**: The instructor enters the pre-penalty `rawScore` (`0 <= rawScore <= maxScore`). If `submission.late == true` and `assignment.latePenaltyPercent > 0`, the backend applies the penalty **once**: `score = rawScore * (100 - latePenaltyPercent) / 100` (rounded to 2 decimal places, clamped to `[0, maxScore]`). Both `rawScore`, `latePenaltyAppliedPercent`, and final `score` are returned on the submission.
 - **Revisions**:
   - Each upload creates an immutable entry in `submission_revisions` (`revisionNumber = 1, 2, ...`).
+  - If any revision is submitted after `dueAt`, `submission.late` becomes `true`.
   - Once a submission is `GRADED`, further revisions are blocked (`409 CONFLICT`).
   - If `allowRevisions = false`, a second upload returns `409 CONFLICT`.
   - If `currentRevisionNumber >= maxRevisions`, further uploads return `400 BAD_REQUEST`.
+
+## Course Visibility, Payments, Subscriptions & Pending Product Decisions
+
+- **Course Publication & Archive Policy**:
+  - Published, non-archived courses appear in `GET /api/v1/catalog/courses` and allow student access (enrolled or active subscriber).
+  - Unpublished or archived courses are hidden from the public catalog, reject self-enrollment, and return `403 FORBIDDEN` to students while remaining fully manageable by the assigned instructor and admins.
+- **Account Security & Session Revocation Policy**:
+  - Every JWT includes a `tv` (`tokenVersion`) claim checked on every request.
+  - Account deactivation, role change, password change, password reset, and explicit session revocation increment `tokenVersion` and revoke all active refresh tokens immediately. Reactivating a deactivated account does **not** restore previously revoked sessions.
+- **Payments & Subscriptions (Sandbox Mode)**:
+  - One-time course purchases (`payments`) and platform subscriptions (`subscriptions` + `subscription_plans`) are modeled separately.
+  - Paid features are gated by `PAYMENTS_ENABLED=true` and default to `PAYMENT_PROVIDER=sandbox` (no live charging).
+  - Enrollment is granted **only** after a verified `X-Payment-Signature` HMAC-SHA256 webhook matching the server-stored `amount` and `currency`.
+  - **Pending Business Decisions** (configurable via `.env` / database): final course pricing & currency (`USD`/`EGP`), whether refunds revoke enrollment (`PAYMENT_REVOKE_ACCESS_ON_REFUND=true`), whether all paid courses allow subscription access (`course.allowSubscriptionAccess`), and production gateway selection (Stripe / Paymob).
+
+## Database Backup & Restore (PostgreSQL)
+
+```bash
+# Backup PostgreSQL database (Docker Compose)
+docker exec -t momyaz-postgres pg_dump -U momyaz -d momyaz -F c -f /tmp/momyaz-backup.dump
+docker cp momyaz-postgres:/tmp/momyaz-backup.dump ./momyaz-backup.dump
+
+# Restore PostgreSQL database
+docker cp ./momyaz-backup.dump momyaz-postgres:/tmp/momyaz-backup.dump
+docker exec -t momyaz-postgres pg_restore -U momyaz -d momyaz --clean --if-exists /tmp/momyaz-backup.dump
+```
 
 ---
 

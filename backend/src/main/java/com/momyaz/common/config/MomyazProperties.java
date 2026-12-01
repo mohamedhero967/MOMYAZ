@@ -14,6 +14,9 @@ public class MomyazProperties {
     private Push push = new Push();
     private Transcription transcription = new Transcription();
     private Seed seed = new Seed();
+    private Payments payments = new Payments();
+    private Video video = new Video();
+    private Email email = new Email();
 
     public Cors getCors() { return cors; }
     public void setCors(Cors cors) { this.cors = cors; }
@@ -31,6 +34,12 @@ public class MomyazProperties {
     public void setTranscription(Transcription transcription) { this.transcription = transcription; }
     public Seed getSeed() { return seed; }
     public void setSeed(Seed seed) { this.seed = seed; }
+    public Payments getPayments() { return payments; }
+    public void setPayments(Payments payments) { this.payments = payments; }
+    public Video getVideo() { return video; }
+    public void setVideo(Video video) { this.video = video; }
+    public Email getEmail() { return email; }
+    public void setEmail(Email email) { this.email = email; }
 
     public static class Cors {
         private List<String> allowedOrigins = List.of("http://localhost:3000", "http://localhost:5173");
@@ -165,5 +174,47 @@ public class MomyazProperties {
         private boolean enabled = false;
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    }
+
+    public static class Payments {
+        private boolean enabled = true;
+        private String provider = "sandbox";
+        private String webhookSecret = "sandbox-webhook-secret-change-in-prod-32chars";
+        private String defaultCurrency = "USD";
+        private boolean revokeAccessOnRefund = true;
+        public boolean isEnabled() { return enabled; }
+        public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public String getProvider() { return provider; }
+        public void setProvider(String provider) { this.provider = provider; }
+        public String getWebhookSecret() { return webhookSecret; }
+        public void setWebhookSecret(String webhookSecret) { this.webhookSecret = webhookSecret; }
+        public String getDefaultCurrency() { return defaultCurrency; }
+        public void setDefaultCurrency(String defaultCurrency) { this.defaultCurrency = defaultCurrency; }
+        public boolean isRevokeAccessOnRefund() { return revokeAccessOnRefund; }
+        public void setRevokeAccessOnRefund(boolean revokeAccessOnRefund) { this.revokeAccessOnRefund = revokeAccessOnRefund; }
+    }
+
+    public static class Video {
+        private String provider = "local-stream";
+        private long maxVideoSizeBytes = 524288000L;
+        private long playbackTokenTtlSeconds = 300;
+        public String getProvider() { return provider; }
+        public void setProvider(String provider) { this.provider = provider; }
+        public long getMaxVideoSizeBytes() { return maxVideoSizeBytes; }
+        public void setMaxVideoSizeBytes(long maxVideoSizeBytes) { this.maxVideoSizeBytes = maxVideoSizeBytes; }
+        public long getPlaybackTokenTtlSeconds() { return playbackTokenTtlSeconds; }
+        public void setPlaybackTokenTtlSeconds(long playbackTokenTtlSeconds) { this.playbackTokenTtlSeconds = playbackTokenTtlSeconds; }
+    }
+
+    public static class Email {
+        private String provider = "dev-log";
+        private String from = "noreply@momyaz.local";
+        private String frontendBaseUrl = "http://localhost:3000";
+        public String getProvider() { return provider; }
+        public void setProvider(String provider) { this.provider = provider; }
+        public String getFrom() { return from; }
+        public void setFrom(String from) { this.from = from; }
+        public String getFrontendBaseUrl() { return frontendBaseUrl; }
+        public void setFrontendBaseUrl(String frontendBaseUrl) { this.frontendBaseUrl = frontendBaseUrl; }
     }
 }

@@ -6,6 +6,8 @@ import com.momyaz.assignment.repository.AssignmentRepository;
 import com.momyaz.auth.domain.Role;
 import com.momyaz.auth.domain.User;
 import com.momyaz.auth.repository.UserRepository;
+import com.momyaz.billing.domain.SubscriptionPlan;
+import com.momyaz.billing.repository.SubscriptionPlanRepository;
 import com.momyaz.common.storage.StorageService;
 import com.momyaz.course.domain.*;
 import com.momyaz.course.repository.*;
@@ -41,11 +43,13 @@ public class DevDataSeeder implements ApplicationRunner {
 
     private final UserRepository userRepo;
     private final CourseRepository courseRepo;
+    private final CourseCategoryRepository categoryRepo;
     private final CourseModuleRepository moduleRepo;
     private final LessonRepository lessonRepo;
     private final EnrollmentRepository enrollmentRepo;
     private final CourseMaterialRepository materialRepo;
     private final AssignmentRepository assignmentRepo;
+    private final SubscriptionPlanRepository planRepo;
     private final StorageService storageService;
     private final MaterialIngestionService ingestionService;
     private final PasswordEncoder passwordEncoder;
@@ -53,21 +57,25 @@ public class DevDataSeeder implements ApplicationRunner {
     public DevDataSeeder(
             UserRepository userRepo,
             CourseRepository courseRepo,
+            CourseCategoryRepository categoryRepo,
             CourseModuleRepository moduleRepo,
             LessonRepository lessonRepo,
             EnrollmentRepository enrollmentRepo,
             CourseMaterialRepository materialRepo,
             AssignmentRepository assignmentRepo,
+            SubscriptionPlanRepository planRepo,
             StorageService storageService,
             MaterialIngestionService ingestionService,
             PasswordEncoder passwordEncoder) {
         this.userRepo = userRepo;
         this.courseRepo = courseRepo;
+        this.categoryRepo = categoryRepo;
         this.moduleRepo = moduleRepo;
         this.lessonRepo = lessonRepo;
         this.enrollmentRepo = enrollmentRepo;
         this.materialRepo = materialRepo;
         this.assignmentRepo = assignmentRepo;
+        this.planRepo = planRepo;
         this.storageService = storageService;
         this.ingestionService = ingestionService;
         this.passwordEncoder = passwordEncoder;
@@ -85,10 +93,21 @@ public class DevDataSeeder implements ApplicationRunner {
         User student1 = createUser("student1@momyaz.local", "Student123!", "Diaa Eldeen", Role.STUDENT);
         User student2 = createUser("student2@momyaz.local", "Student123!", "Moaz Hassan", Role.STUDENT);
 
+        CourseCategory csCategory = createCategory("computer-science", "Computer Science", "Systems, architecture, and software engineering");
+        CourseCategory aiCategory = createCategory("artificial-intelligence", "Artificial Intelligence", "Machine learning, LLMs, and vector retrieval");
+
         Course cs401 = createCourse("CS401", "Distributed Systems",
-                "Fault tolerance, consensus algorithms (Raft, Paxos), and distributed storage.", instructor);
+                "Fault tolerance, consensus algorithms (Raft, Paxos), and distributed storage.", instructor, csCategory, BigDecimal.ZERO);
         Course ai302 = createCourse("AI302", "Applied Machine Learning",
-                "Embeddings, vector retrieval, transformers, and evaluation metrics.", instructor);
+                "Embeddings, vector retrieval, transformers, and evaluation metrics.", instructor, aiCategory, BigDecimal.ZERO);
+        Course cs501 = createCourse("CS501", "Cloud Architecture & Kubernetes",
+                "Production cloud-native systems, observability, and scaling.", instructor, csCategory, new BigDecimal("49.99"));
+
+        CourseModule cs501Mod = createModule(cs501, "Module 1: Cloud Foundations", "Containers and orchestration", 1);
+        createLesson(cs501Mod, "Lecture 1: Kubernetes Control Plane", "API server, etcd, scheduler, and controllers.", 1);
+
+        createPlan("PRO_MONTHLY", "MOMYAZ Pro Monthly", "Unlimited access to all subscription-eligible courses", new BigDecimal("19.99"), "MONTHLY");
+        createPlan("PRO_YEARLY", "MOMYAZ Pro Yearly", "Annual all-access pass with 2 months free", new BigDecimal("199.00"), "YEARLY");
 
         CourseModule csMod1 = createModule(cs401, "Module 1: Consensus & Replication", "Leader election and log replication", 1);
         Lesson csLesson1 = createLesson(csMod1, "Lecture 1: Raft Consensus Algorithm",
@@ -144,15 +163,40 @@ public class DevDataSeeder implements ApplicationRunner {
         u.setFullName(fullName);
         u.setRole(role);
         u.setActive(true);
+        u.setEmailVerified(true);
+        u.setEmailVerifiedAt(Instant.now());
         return userRepo.save(u);
     }
 
-    private Course createCourse(String code, String title, String desc, User instructor) {
+    private CourseCategory createCategory(String slug, String name, String desc) {
+        CourseCategory cat = new CourseCategory();
+        cat.setSlug(slug);
+        cat.setName(name);
+        cat.setDescription(desc);
+        return categoryRepo.save(cat);
+    }
+
+    private SubscriptionPlan createPlan(String code, String name, String desc, BigDecimal price, String interval) {
+        SubscriptionPlan p = new SubscriptionPlan();
+        p.setCode(code);
+        p.setName(name);
+        p.setDescription(desc);
+        p.setPriceAmount(price);
+        p.setCurrency("USD");
+        p.setBillingInterval(interval);
+        p.setActive(true);
+        return planRepo.save(p);
+    }
+
+    private Course createCourse(String code, String title, String desc, User instructor, CourseCategory category, BigDecimal price) {
         Course c = new Course();
         c.setCode(code);
         c.setTitle(title);
         c.setDescription(desc);
         c.setInstructor(instructor);
+        c.setCategory(category);
+        c.setPriceAmount(price);
+        c.setCurrency("USD");
         c.setPublished(true);
         return courseRepo.save(c);
     }

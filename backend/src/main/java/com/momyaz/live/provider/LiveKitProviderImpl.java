@@ -1,5 +1,6 @@
 package com.momyaz.live.provider;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.momyaz.common.api.ApiException;
 import com.momyaz.common.config.MomyazProperties;
 import io.jsonwebtoken.Claims;
@@ -107,13 +108,22 @@ public class LiveKitProviderImpl implements LiveKitProvider {
     public String startRecording(String roomName) {
         MomyazProperties.Livekit cfg = properties.getLivekit();
         if (isFake(cfg)) {
-            return "EG_FAKE_" + UUID.randomUUID().toString().substring(0, 8);
+            return "EG_FAKE_" + UUID.randomUUID().toString().substring(0, 12);
         }
-        callTwirp(cfg, "/twirp/livekit.Egress/StartRoomCompositeEgress", Map.of(
+        JsonNode response = callTwirpForJson(cfg, "/twirp/livekit.Egress/StartRoomCompositeEgress", Map.of(
                 "room_name", roomName,
-                "audio_only", true
+                "audio_only", false,
+                "file_outputs", List.of(Map.of(
+                        "file_type", "MP4",
+                        "filepath", "recordings/" + roomName + "/{time}.mp4"
+                ))
         ));
-        return "EG_" + UUID.randomUUID().toString().substring(0, 12);
+        String egressId = response != null ? response.path("egress_id").asText(null) : null;
+        if (egressId == null || egressId.isBlank()) {
+            throw ApiException.serviceUnavailable("LIVEKIT_EGRESS_ERROR",
+                    "LiveKit did not return a valid egress_id when starting recording");
+        }
+        return egressId;
     }
 
     @Override
@@ -123,7 +133,10 @@ public class LiveKitProviderImpl implements LiveKitProvider {
             log.debug("[FakeLiveKit] Stopped recording egressId={}", egressId);
             return;
         }
-        callTwirp(cfg, "/twirp/livekit.Egress/StopEgress", Map.of("egress_id", egressId));
+        if (egressId == null || egressId.isBlank()) {
+            throw ApiException.badRequest("Recording does not have a valid provider egress ID");
+        }
+        callTwirpForJson(cfg, "/twirp/livekit.Egress/StopEgress", Map.of("egress_id", egressId));
     }
 
     @Override
@@ -167,6 +180,10 @@ public class LiveKitProviderImpl implements LiveKitProvider {
     }
 
     private void callTwirp(MomyazProperties.Livekit cfg, String path, Map<String, Object> body) {
+        callTwirpForJson(cfg, path, body);
+    }
+
+    private JsonNode callTwirpForJson(MomyazProperties.Livekit cfg, String path, Map<String, Object> body) {
         ensureCredentialsIfReal(cfg);
         Instant now = Instant.now();
         String adminJwt = Jwts.builder()
@@ -177,13 +194,13 @@ public class LiveKitProviderImpl implements LiveKitProvider {
                 .signWith(signingKey(cfg))
                 .compact();
         try {
-            restClient.post()
+            return restClient.post()
                     .uri(cfg.getHttpUrl() + path)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwt)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()
-                    .toBodilessEntity();
+                    .body(JsonNode.class);
         } catch (Exception ex) {
             log.error("LiveKit API call {} failed: {}", path, ex.getMessage());
             throw ApiException.serviceUnavailable("LIVEKIT_UNAVAILABLE",

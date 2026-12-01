@@ -76,6 +76,12 @@ public class RecordingService {
         User starter = userRepo.findById(actor.getId())
                 .orElseThrow(() -> ApiException.notFound("User not found"));
 
+        // Idempotent guard: if an active recording already exists for this session, return it.
+        var existingActive = recordingRepo.findFirstBySessionIdAndStatus(sessionId, RecordingStatus.RECORDING);
+        if (existingActive.isPresent()) {
+            return mapRecording(existingActive.get());
+        }
+
         String egressId = liveKitProvider.startRecording(session.getRoomName());
         session.setRecordingEnabled(true);
         sessionRepo.save(session);
@@ -84,6 +90,7 @@ public class RecordingService {
         recording.setSession(session);
         recording.setStartedBy(starter);
         recording.setProviderEgressId(egressId);
+        recording.setVideoIncluded(true);
         recording.setStatus(RecordingStatus.RECORDING);
         recording.setStartedAt(Instant.now());
         return mapRecording(recordingRepo.save(recording));
@@ -94,6 +101,11 @@ public class RecordingService {
         SessionRecording rec = recordingRepo.findById(recordingId)
                 .orElseThrow(() -> ApiException.notFound("Recording not found"));
         accessService.requireCanManageCourse(rec.getSession().getCourse().getId(), actor);
+
+        // Idempotent guard: already finalized recordings return cleanly without re-stopping provider.
+        if (rec.getStatus() == RecordingStatus.COMPLETED) {
+            return mapRecording(rec);
+        }
 
         if (rec.getProviderEgressId() != null) {
             liveKitProvider.stopRecording(rec.getProviderEgressId());
@@ -177,6 +189,36 @@ public class RecordingService {
         return mapRecording(rec);
     }
 
+    @Transactional
+    public boolean handleEgressWebhook(String eventId, String egressId, String providerStatus, String outputUrl, String error) {
+        if (eventId != null && recordingRepo.existsByWebhookEventId(eventId)) {
+            return false;
+        }
+        SessionRecording rec = recordingRepo.findByProviderEgressId(egressId).orElse(null);
+        if (rec == null) {
+            return false;
+        }
+        rec.setWebhookEventId(eventId);
+        if (outputUrl != null && !outputUrl.isBlank()) {
+            rec.setOutputUrl(outputUrl);
+        }
+        if ("EGRESS_FAILED".equalsIgnoreCase(providerStatus) || "FAILED".equalsIgnoreCase(providerStatus)) {
+            rec.setStatus(RecordingStatus.FAILED);
+            rec.setErrorMessage(error != null ? error : "Provider egress failed");
+            rec.setEndedAt(Instant.now());
+        } else if ("EGRESS_COMPLETE".equalsIgnoreCase(providerStatus) || "COMPLETED".equalsIgnoreCase(providerStatus)) {
+            if (rec.getEndedAt() == null) {
+                rec.setEndedAt(Instant.now());
+            }
+            if (rec.getStatus() != RecordingStatus.COMPLETED) {
+                rec.setStatus(RecordingStatus.COMPLETED);
+            }
+            rec.setErrorMessage(null);
+        }
+        recordingRepo.save(rec);
+        return true;
+    }
+
     private RecordingResponse mapRecording(SessionRecording rec) {
         TranscriptSummary summary = null;
         if (rec.getSummaryJson() != null && !rec.getSummaryJson().isBlank()) {
@@ -187,7 +229,8 @@ public class RecordingService {
         }
         return new RecordingResponse(
                 rec.getId(), rec.getSession().getId(), rec.getProviderEgressId(),
-                rec.getStatus(), rec.getTranscriptText(), summary, rec.getErrorMessage(),
+                rec.getStatus(), rec.getOutputUrl(), rec.isVideoIncluded(),
+                rec.getTranscriptText(), summary, rec.getErrorMessage(),
                 rec.getStartedAt(), rec.getEndedAt()
         );
     }

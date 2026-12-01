@@ -6,12 +6,18 @@ import com.momyaz.common.api.PageResponse;
 import com.momyaz.course.domain.Enrollment;
 import com.momyaz.course.repository.EnrollmentRepository;
 import com.momyaz.notification.domain.Notification;
+import com.momyaz.notification.domain.NotificationPreference;
 import com.momyaz.notification.domain.NotificationType;
+import com.momyaz.notification.domain.UserDevice;
 import com.momyaz.notification.provider.PushNotificationProvider;
+import com.momyaz.notification.repository.NotificationPreferenceRepository;
 import com.momyaz.notification.repository.NotificationRepository;
+import com.momyaz.notification.repository.UserDeviceRepository;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,14 +28,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
+    private final NotificationPreferenceRepository preferenceRepository;
+    private final UserDeviceRepository deviceRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final PushNotificationProvider pushProvider;
 
     public NotificationService(
             NotificationRepository notificationRepository,
+            NotificationPreferenceRepository preferenceRepository,
+            UserDeviceRepository deviceRepository,
             EnrollmentRepository enrollmentRepository,
             PushNotificationProvider pushProvider) {
         this.notificationRepository = notificationRepository;
+        this.preferenceRepository = preferenceRepository;
+        this.deviceRepository = deviceRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.pushProvider = pushProvider;
     }
@@ -52,18 +64,27 @@ public class NotificationService {
         notification.setRead(false);
         notification = notificationRepository.save(notification);
 
-        if (user.getPushDeviceToken() != null && !user.getPushDeviceToken().isBlank()) {
-            pushProvider.sendPush(
-                    user.getPushDeviceToken(),
-                    title,
-                    body,
-                    Map.of(
-                            "notificationId", notification.getId().toString(),
-                            "type", type.name(),
-                            "referenceType", referenceType != null ? referenceType : "",
-                            "referenceId", referenceId != null ? referenceId.toString() : ""
-                    )
+        boolean pushEnabled = preferenceRepository.findByUserId(user.getId())
+                .map(NotificationPreference::isPushEnabled)
+                .orElse(true);
+
+        if (pushEnabled) {
+            Set<String> tokens = new HashSet<>();
+            if (user.getPushDeviceToken() != null && !user.getPushDeviceToken().isBlank()) {
+                tokens.add(user.getPushDeviceToken());
+            }
+            for (UserDevice device : deviceRepository.findByUserIdOrderByLastActiveAtDesc(user.getId())) {
+                tokens.add(device.getDeviceToken());
+            }
+            Map<String, String> payload = Map.of(
+                    "notificationId", notification.getId().toString(),
+                    "type", type.name(),
+                    "referenceType", referenceType != null ? referenceType : "",
+                    "referenceId", referenceId != null ? referenceId.toString() : ""
             );
+            for (String token : tokens) {
+                pushProvider.sendPush(token, title, body, payload);
+            }
         }
         return notification;
     }
@@ -120,6 +141,16 @@ public class NotificationService {
         });
         notificationRepository.saveAll(unread);
         return unread.size();
+    }
+
+    @Transactional
+    public void deleteNotification(UUID userId, UUID notificationId) {
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> ApiException.notFound("Notification not found"));
+        if (!notification.getUser().getId().equals(userId)) {
+            throw ApiException.forbidden("Cannot delete another user's notification");
+        }
+        notificationRepository.delete(notification);
     }
 
     public record NotificationResponse(
